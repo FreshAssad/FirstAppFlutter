@@ -359,6 +359,111 @@ for _impl, _name in (
 
 
 # --------------------------------------------------------------------------- #
+# batch / watch
+# --------------------------------------------------------------------------- #
+def _emit_outcomes(outcomes, *, json_out: bool, quiet: bool, summary: bool = True) -> None:
+    from .batch import summarize
+
+    for o in outcomes:
+        if json_out:
+            _emit_stdout(o.as_json())
+        elif not quiet:
+            arrow = f" -> {o.out}" if o.out else ""
+            note = f"  ({o.note})" if o.note and o.status in ("skipped", "error") else ""
+            print(f"[{o.status:>15}] {o.pct_saved:>6.1f}%  {o.path}{arrow}{note}",
+                  file=sys.stderr)
+    if summary and not quiet:
+        print(summarize(outcomes), file=sys.stderr)
+
+
+@app.command()
+def batch(
+    directory: str = typer.Argument(..., metavar="DIR"),
+    out: Optional[str] = typer.Option(None, "--out", help="Output directory (default: <DIR>-tokenopt)."),
+    model: str = typer.Option("gpt-4o", "--model", "-m"),
+    glob: Optional[str] = typer.Option(None, "--glob", help="Comma list of filename patterns, e.g. '*.json,*.html'."),
+    workers: int = typer.Option(4, "--workers", help="Parallel workers."),
+    min_savings: float = typer.Option(2.0, "--min-savings", help="Below this percent the file counts as already_optimal."),
+    copy_unchanged: bool = typer.Option(False, "--copy-unchanged", help="Copy already_optimal files verbatim to --out."),
+    fmt: str = typer.Option("toon", "--format", help="Data format: toon|csv."),
+    backend: str = typer.Option("markitdown", "--backend", help="Doc backend: markitdown|pymupdf."),
+    json_out: bool = typer.Option(False, "--json", help="Emit a JSONL manifest on stdout."),
+    quiet: bool = typer.Option(False, "--quiet"),
+):
+    """Process a whole folder once. Exit 0 = no errors (already-optimal files
+    are success, not failure); exit 1 = at least one real error."""
+    from .batch import has_errors, run_batch
+
+    in_dir = Path(directory)
+    if not in_dir.is_dir():
+        typer.echo(f"[token-opt] error: not a directory: {directory}", err=True)
+        raise typer.Exit(code=1)
+    out_dir = Path(out) if out else in_dir.parent / f"{in_dir.name}-tokenopt"
+    patterns = [g.strip() for g in glob.split(",")] if glob else None
+
+    outcomes = run_batch(
+        in_dir, out_dir, glob=patterns, workers=workers, model=model,
+        min_savings=min_savings, copy_unchanged=copy_unchanged,
+        data_format=fmt, doc_backend=backend,
+    )
+    _emit_outcomes(outcomes, json_out=json_out, quiet=quiet)
+    raise typer.Exit(code=1 if has_errors(outcomes) else 0)
+
+
+@app.command()
+def watch(
+    directory: str = typer.Argument(..., metavar="DIR"),
+    out: Optional[str] = typer.Option(None, "--out", help="Output directory (default: <DIR>-tokenopt)."),
+    interval: float = typer.Option(5.0, "--interval", help="Poll interval in seconds."),
+    once: bool = typer.Option(False, "--once", help="One sweep, then exit (cron-friendly)."),
+    settle: float = typer.Option(0.5, "--settle", help="Skip files modified fewer than this many seconds ago."),
+    model: str = typer.Option("gpt-4o", "--model", "-m"),
+    glob: Optional[str] = typer.Option(None, "--glob"),
+    min_savings: float = typer.Option(2.0, "--min-savings"),
+    copy_unchanged: bool = typer.Option(False, "--copy-unchanged"),
+    fmt: str = typer.Option("toon", "--format"),
+    backend: str = typer.Option("markitdown", "--backend"),
+    json_out: bool = typer.Option(False, "--json"),
+    quiet: bool = typer.Option(False, "--quiet"),
+):
+    """Watch a folder and process new/changed files as they appear.
+
+    State lives in <out>/.tokenopt-watch.json, so restarts never reprocess
+    unchanged files. Stop with Ctrl-C."""
+    import time as _time
+
+    from .batch import has_errors, watch_sweep
+
+    in_dir = Path(directory)
+    if not in_dir.is_dir():
+        typer.echo(f"[token-opt] error: not a directory: {directory}", err=True)
+        raise typer.Exit(code=1)
+    out_dir = Path(out) if out else in_dir.parent / f"{in_dir.name}-tokenopt"
+    patterns = [g.strip() for g in glob.split(",")] if glob else None
+
+    any_error = False
+    try:
+        while True:
+            outcomes = watch_sweep(
+                in_dir, out_dir, glob=patterns, settle_seconds=settle,
+                model=model, min_savings=min_savings,
+                copy_unchanged=copy_unchanged, data_format=fmt,
+                doc_backend=backend,
+            )
+            any_error = any_error or has_errors(outcomes)
+            if outcomes:
+                _emit_outcomes(outcomes, json_out=json_out, quiet=quiet)
+                sys.stdout.flush()
+            if once:
+                break
+            _time.sleep(interval)
+    except KeyboardInterrupt:
+        if not quiet:
+            print("[token-opt] watch stopped; state saved.", file=sys.stderr)
+    raise typer.Exit(code=1 if any_error else 0)
+
+
+# --------------------------------------------------------------------------- #
 # pipe
 # --------------------------------------------------------------------------- #
 @app.command()
