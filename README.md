@@ -153,9 +153,13 @@ Colon aliases also work: `token-opt compress:doc paper.pdf`. Every command takes
 
 Exit code is `0` unless at least one file hit `error` — so pipelines can tell "done, nothing needed" from "something broke". Watch state lives in `<out>/.tokenopt-watch.json`; restarts never reprocess unchanged files, and an unchanged file that errored is not retried until it changes.
 
+### n8n integration
+
+A community node lives in [`integrations/n8n-nodes-token-opt/`](integrations/n8n-nodes-token-opt/): Compress / Count Tokens / Estimate Cost operations, text or binary input, results as item JSON (`output`, `pct_saved`, ...). **Self-hosted n8n only** (it shells out to this CLI) — a ready-made Dockerfile bundling n8n + token-opt is included. See its README for the install steps and an example workflow.
+
 `compress code --rename` (Python) shortens *local* identifiers and appends a reversible legend (`# a = original_name`), so you can restore names in the model's reply. It's scope-accurate (`ast` + `symtable`): module/public names, attributes, `self`, and builtins are never touched, and the result is re-validated so it always stays runnable.
 
-Still on the roadmap: an optional GPU `--backend llmlingua`, remote `prices.json --update`, and an n8n community node.
+Still on the roadmap: an optional GPU `--backend llmlingua` and remote `prices.json --update`.
 
 ---
 
