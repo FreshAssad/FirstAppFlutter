@@ -133,9 +133,25 @@ token-opt compress email      <file|-> --keep-quotes              # dedup quoted
 token-opt compress transcript <file|-> --summary --ratio 0.3      # .srt/.vtt cleanup
 token-opt compress generic    <file|-> --ratio 0.3                # extractive prose (LOSSY)
 token-opt pipe    <file|->             # auto-detect → route → report
+token-opt batch   <dir>                --out DIR --glob '*.json,*.html' --workers 4 --min-savings 2
+token-opt watch   <dir>                --out DIR --interval 5 --once    # poll a folder; cron-friendly
 ```
 
 Colon aliases also work: `token-opt compress:doc paper.pdf`. Every command takes `--json`, `--quiet`, and reads `stdin` via `-`.
+
+### Batch & watch (automation)
+
+`batch` processes a whole folder once; `watch` polls it continuously (or once with `--once`, for cron). Both mirror the folder structure into `--out`, never touch source files, and emit a JSONL manifest with `--json`. Each file gets an honest status — **"already clean" is a result, not a failure**:
+
+| Status | Meaning |
+|---|---|
+| `compressed` | savings ≥ `--min-savings` (default 2%) |
+| `converted` | savings below threshold, but the format change is the value (PDF→Markdown, JSON→TOON) |
+| `already_optimal` | processed fine; nothing worth changing (add `--copy-unchanged` to mirror it verbatim) |
+| `skipped` | intentionally not processed (unknown/binary file) |
+| `error` | a real failure (corrupt input) |
+
+Exit code is `0` unless at least one file hit `error` — so pipelines can tell "done, nothing needed" from "something broke". Watch state lives in `<out>/.tokenopt-watch.json`; restarts never reprocess unchanged files, and an unchanged file that errored is not retried until it changes.
 
 `compress code --rename` (Python) shortens *local* identifiers and appends a reversible legend (`# a = original_name`), so you can restore names in the model's reply. It's scope-accurate (`ast` + `symtable`): module/public names, attributes, `self`, and builtins are never touched, and the result is re-validated so it always stays runnable.
 
