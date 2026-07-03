@@ -1,0 +1,42 @@
+{
+  "name": "n8n-nodes-token-opt",
+  "version": "0.1.0",
+  "description": "n8n community node for token-opt: locally & deterministically compress text/docs/data, count tokens, and estimate cost before sending content to any LLM. Self-hosted n8n only (shells out to the token-opt CLI).",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "token-opt",
+    "llm",
+    "tokens",
+    "compression",
+    "cost-estimation"
+  ],
+  "license": "MIT",
+  "author": "freshassad",
+  "homepage": "https://github.com/FreshAssad/token-opt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FreshAssad/token-opt.git",
+    "directory": "integrations/n8n-nodes-token-opt"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "nodes/"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "nodes/TokenOpt/TokenOpt.node.js"
+    ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "n8n-workflow": "^2.0.0"
+  }
+}

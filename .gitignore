@@ -24,6 +24,9 @@ ENV/
 htmlcov/
 .tox/
 
+# Node (n8n community node under integrations/)
+node_modules/
+
 # Editors / OS
 .vscode/
 .idea/
@@ -32,3 +35,4 @@ htmlcov/
 
 # Local overrides
 prices.local.json
+integrations/*/package-lock.json
